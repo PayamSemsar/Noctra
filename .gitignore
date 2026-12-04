@@ -1,0 +1,76 @@
+# Dependencies and package-manager caches
+node_modules/
+.bun/
+.npm/
+bun.lockb
+
+# Next.js and build output
+.next/
+out/
+build/
+dist/
+.turbo/
+.vercel/
+.cache/
+next-env.d.ts
+
+# TypeScript
+*.tsbuildinfo
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Local databases, storage, and backups
+*.db
+*.sqlite
+*.sqlite3
+.storage/
+local-storage/
+minio-data/
+mysql-data/
+backups/
+
+# Tests and generated reports
+coverage/
+playwright-report/
+test-results/
+blob-report/
+*.lcov
+
+# Logs, temporary files, and process output
+*.log
+*.pid
+*.tmp
+*.temp
+tool-results/
+
+# Local development environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Local Compose overrides (keep the standard Compose files tracked)
+.docker/
+docker-compose.override.yml
+docker-compose.override.yaml
+compose.override.yml
+compose.override.yaml
+
+# Editors and operating systems
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.fleet/
+.vscode-test/
+
+# Local agent/tool configuration
+.claude/
+.z-ai-config/

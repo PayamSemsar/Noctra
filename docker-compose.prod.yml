@@ -1,0 +1,126 @@
+# Production Docker Compose for Noctra
+#
+# Usage:
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Provides: Next.js standalone, MySQL 8.4, MinIO (private), Caddy (HTTPS)
+# All ports are private except Caddy on 80/443.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["sh", "-c", "npx prisma migrate deploy && node server.js"]
+    environment:
+      - DATABASE_URL=mysql://noctra:${MYSQL_PASSWORD}@mysql:3306/noctra
+      - SESSION_SECRET=${SESSION_SECRET}
+      - S3_ENDPOINT=http://minio:9000
+      - S3_ACCESS_KEY=${MINIO_ACCESS_KEY}
+      - S3_SECRET_KEY=${MINIO_SECRET_KEY}
+      - S3_BUCKET=noctra-pages
+      - S3_REGION=us-east-1
+      - NODE_ENV=production
+      - NEXTAUTH_URL=${PUBLIC_URL}
+      - STORAGE_ROOT=/app/.storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    volumes:
+      - app_storage:/app/.storage
+    networks:
+      - noctra-internal
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  minio-init:
+    image: minio/mc:latest
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set noctra http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD;
+      mc mb noctra/noctra-pages --ignore-existing;
+      mc anonymous set none noctra/noctra-pages;
+      "
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ACCESS_KEY}
+      - MINIO_ROOT_PASSWORD=${MINIO_SECRET_KEY}
+    networks:
+      - noctra-internal
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=noctra
+      - MYSQL_USER=noctra
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backups:/backups
+    networks:
+      - noctra-internal
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ACCESS_KEY}
+      - MINIO_ROOT_PASSWORD=${MINIO_SECRET_KEY}
+    volumes:
+      - minio_data:/data
+    networks:
+      - noctra-internal
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      - DOMAIN=${DOMAIN}
+      - APP_PORT=3000
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - noctra-internal
+
+volumes:
+  mysql_data:
+  minio_data:
+  app_storage:
+  caddy_data:
+  caddy_config:
+
+networks:
+  noctra-internal:
+    driver: bridge

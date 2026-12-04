@@ -1,0 +1,60 @@
+# Noctra — Production Caddyfile
+#
+# Caddy automatically obtains and renews TLS certificates via Let's Encrypt.
+# HTTP on port 80 is redirected to HTTPS automatically.
+#
+# The domain is configured via the DOMAIN environment variable.
+# MySQL and MinIO are NOT exposed — only Caddy is public.
+
+{
+	# Global options
+	email admin@{$DOMAIN}
+	# Uncomment for staging certificates:
+	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+# Main site — HTTPS with automatic TLS
+{$DOMAIN} {
+	# Security headers
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), browsing-topics=()"
+		# CSP is also set by Next.js, but Caddy enforces it at the edge.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+		# Remove Caddy server header for security.
+		-Server
+	}
+
+	# Reverse proxy to the Next.js app.
+	reverse_proxy app:{$APP_PORT} {
+		# Pass real client info.
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+
+	# Upload/body-size limit (50MB — enough for chapter uploads).
+	request_body {
+		max_size 50MB
+	}
+
+	# Compression.
+	encode zstd gzip
+
+	# Access logs.
+	log {
+		output file /data/access.log {
+			roll_size 100MB
+			roll_keep 10
+		}
+		format json
+	}
+}
+
+# HTTP → HTTPS redirect (Caddy does this automatically, but explicit is clearer).
+:80 {
+	redir https://{$DOMAIN}{uri} permanent
+}

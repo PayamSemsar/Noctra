@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   Maximize2,
   Minimize2,
+  Minus,
+  Plus,
   List,
   Shield,
   Lock,
@@ -46,6 +48,7 @@ interface ReaderViewProps {
 }
 
 type Width = "narrow" | "default" | "wide" | "full";
+type ReadingDir = "ltr" | "rtl";
 
 const WIDTHS: Record<Width, string> = {
   narrow: "max-w-2xl",
@@ -53,6 +56,34 @@ const WIDTHS: Record<Width, string> = {
   wide: "max-w-5xl",
   full: "max-w-none",
 };
+
+// Zoom: 100% (fit width) up to 300%, in 50% steps. Each page becomes
+// horizontally pannable inside its own scroll box while zoomed.
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 3;
+const ZOOM_STEP = 0.5;
+const clampZoom = (z: number) =>
+  Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z / ZOOM_STEP) * ZOOM_STEP));
+
+const READER_SETTINGS_KEY = "noctra-reader-settings";
+
+/** Reads persisted reader prefs. Runs on the client only — the reader view
+ * mounts client-side, so a lazy initializer is hydration-safe here. */
+function readReaderSettings(): { width: Width; dir: ReadingDir } {
+  const fallback = { width: "default" as Width, dir: "ltr" as ReadingDir };
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = localStorage.getItem(READER_SETTINGS_KEY);
+    if (!raw) return fallback;
+    const s = JSON.parse(raw) as { readingDir?: string; width?: string };
+    return {
+      width: s.width && s.width in WIDTHS ? (s.width as Width) : fallback.width,
+      dir: s.readingDir === "rtl" ? "rtl" : fallback.dir,
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 export function ReaderView({ mangaId, chapterId }: ReaderViewProps) {
   const { navigate } = useNav();
@@ -67,11 +98,80 @@ export function ReaderView({ mangaId, chapterId }: ReaderViewProps) {
   const [unlocked, setUnlocked] = useState(!chapter?.adGate);
   const [pageUrls, setPageUrls] = useState<string[]>(chapter?.pages ?? []);
   const [loading, setLoading] = useState(true);
-  const [width, setWidth] = useState<Width>("default");
+  const [width, setWidth] = useState<Width>(() => readReaderSettings().width);
+  const [zoom, setZoom] = useState(1);
+  const [readingDir, setReadingDir] = useState<ReadingDir>(
+    () => readReaderSettings().dir,
+  );
   const [fullscreen, setFullscreen] = useState(false);
   const [chaptersOpen, setChaptersOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [unlockChallenge, setUnlockChallenge] = useState<string | null>(null);
+  // Guards against firing markRead on every scroll event past the threshold.
+  const markedReadRef = useRef(false);
+
+  // Derived chapter navigation. Computed before the early returns below so
+  // the keyboard-shortcut effect (a hook) can also use it.
+  const sortedChapters = manga ? [...manga.chapters].sort((a, b) => a.number - b.number) : [];
+  const idx = chapter ? sortedChapters.findIndex((c) => c.id === chapter.id) : -1;
+  const prev = idx > 0 ? sortedChapters[idx - 1] : undefined;
+  const next = idx >= 0 && idx < sortedChapters.length - 1 ? sortedChapters[idx + 1] : undefined;
+
+  const goChapter = (id: string) =>
+    navigate({ name: "reader", mangaId, chapterId: id });
+
+  // Reset the read-marker when the chapter changes.
+  useEffect(() => {
+    markedReadRef.current = false;
+  }, [chapterId]);
+
+  // Persist reader preferences whenever they change.
+  useEffect(() => {
+    try {
+      localStorage.setItem(READER_SETTINGS_KEY, JSON.stringify({ readingDir, width }));
+    } catch {
+      // Private mode / quota — non-critical.
+    }
+  }, [readingDir, width]);
+
+  const toggleZoom = () => setZoom((z) => (z > 1 ? 1 : 2));
+
+  // Keyboard shortcuts: reading-direction-aware arrow keys for chapters,
+  // +/−/0 zoom, Esc exits fullscreen / closes the chapter list, T toggles it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      // In RTL mode (manga-style right-to-left), the arrows flip.
+      const fwdKey = readingDir === "rtl" ? "ArrowLeft" : "ArrowRight";
+      const backKey = readingDir === "rtl" ? "ArrowRight" : "ArrowLeft";
+      if (e.key === fwdKey && next) {
+        goChapter(next.id);
+      } else if (e.key === backKey && prev) {
+        goChapter(prev.id);
+      } else if (e.key === "+" || e.key === "=") {
+        setZoom((z) => clampZoom(z + ZOOM_STEP));
+      } else if (e.key === "-") {
+        setZoom((z) => clampZoom(z - ZOOM_STEP));
+      } else if (e.key === "0") {
+        setZoom(1);
+      } else if (e.key === "Escape") {
+        if (chaptersOpen) setChaptersOpen(false);
+        else setFullscreen(false);
+      } else if (e.key.toLowerCase() === "t") {
+        setChaptersOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [next, prev, chaptersOpen, mangaId, readingDir]);
 
   // Fetch chapter data from the API on mount. The server determines
   // whether the chapter needs an unlock (ad-gate) and returns the
@@ -106,7 +206,10 @@ export function ReaderView({ mangaId, chapterId }: ReaderViewProps) {
       const total = h.scrollHeight - h.clientHeight;
       const pct = total > 0 ? (h.scrollTop / total) * 100 : 0;
       setScrollProgress(pct);
-      if (pct > 12 && manga && chapter) {
+      // Fire once per chapter — with stable page placeholders this now
+      // reflects a genuine reading position, not a layout-shift artifact.
+      if (pct > 12 && !markedReadRef.current && manga && chapter) {
+        markedReadRef.current = true;
         markRead(manga.id, chapter.id);
       }
     };
@@ -147,14 +250,6 @@ export function ReaderView({ mangaId, chapterId }: ReaderViewProps) {
     );
   }
 
-  const sortedChapters = [...manga.chapters].sort((a, b) => a.number - b.number);
-  const idx = sortedChapters.findIndex((c) => c.id === chapter.id);
-  const prev = idx > 0 ? sortedChapters[idx - 1] : undefined;
-  const next = idx < sortedChapters.length - 1 ? sortedChapters[idx + 1] : undefined;
-
-  const goChapter = (id: string) =>
-    navigate({ name: "reader", mangaId, chapterId: id });
-
   const sponsor = BANNER_ADS[(chapter.number - 1) % BANNER_ADS.length];
 
   // Ad gate state — the onUnlock callback triggers the SERVER-SIDE
@@ -174,9 +269,21 @@ export function ReaderView({ mangaId, chapterId }: ReaderViewProps) {
   }
 
   if (loading) {
+    // Skeleton chrome + page placeholders instead of a bare spinner,
+    // so the toolbar and layout don't pop in after load.
     return (
-      <div className="mx-auto flex max-w-2xl items-center justify-center py-24">
-        <div className="size-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        <div className="flex items-center gap-3 py-2.5">
+          <div className="size-9 rounded-md shimmer" />
+          <div className="flex-1 space-y-1.5">
+            <div className="h-4 w-1/3 rounded shimmer" />
+            <div className="h-3 w-1/4 rounded shimmer" />
+          </div>
+        </div>
+        <div className="mx-auto mt-4 max-w-3xl space-y-1.5">
+          <div className="aspect-[2/3] w-full rounded-sm shimmer" />
+          <div className="aspect-[2/3] w-full rounded-sm shimmer" />
+        </div>
       </div>
     );
   }
@@ -286,7 +393,7 @@ export function ReaderView({ mangaId, chapterId }: ReaderViewProps) {
                       {!c.adGate && (
                         <Badge
                           variant="outline"
-                          className="border-emerald-500/40 text-emerald-300"
+                          className="border-success/40 text-success"
                         >
                           Free
                         </Badge>
@@ -300,6 +407,61 @@ export function ReaderView({ mangaId, chapterId }: ReaderViewProps) {
               </ul>
             </SheetContent>
           </Sheet>
+
+          {/* Zoom control — visible on every screen size */}
+          <div
+            className="flex items-center rounded-md border border-border/70 bg-background/60"
+            role="group"
+            aria-label="Zoom"
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-9 sm:size-8"
+              aria-label="Zoom out"
+              disabled={zoom <= ZOOM_MIN}
+              onClick={() => setZoom((z) => clampZoom(z - ZOOM_STEP))}
+            >
+              <Minus className="size-4" />
+            </Button>
+            <button
+              onClick={() => setZoom(1)}
+              title="Reset zoom (double-click a page to toggle 200%)"
+              aria-label={`Zoom ${Math.round(zoom * 100)} percent, click to reset`}
+              className="w-10 shrink-0 text-center text-xs font-medium tabular-nums text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-9 sm:size-8"
+              aria-label="Zoom in"
+              disabled={zoom >= ZOOM_MAX}
+              onClick={() => setZoom((z) => clampZoom(z + ZOOM_STEP))}
+            >
+              <Plus className="size-4" />
+            </Button>
+          </div>
+
+          {/* Reading direction — manga-style right-to-left flips the
+              arrow keys and the zoom pan origin */}
+          <ToggleGroup
+            type="single"
+            value={readingDir}
+            onValueChange={(v) => v && setReadingDir(v as ReadingDir)}
+            variant="outline"
+            className="hidden sm:flex"
+            size="sm"
+            aria-label="Reading direction"
+          >
+            <ToggleGroupItem value="ltr" aria-label="Left-to-right" title="Left-to-right">
+              <span className="text-[10px] font-bold tracking-wide">LTR</span>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="rtl" aria-label="Right-to-left" title="Right-to-left (manga)">
+              <span className="text-[10px] font-bold tracking-wide">RTL</span>
+            </ToggleGroupItem>
+          </ToggleGroup>
 
           {/* Width control */}
           <ToggleGroup
@@ -369,31 +531,36 @@ export function ReaderView({ mangaId, chapterId }: ReaderViewProps) {
         </div>
       </header>
 
-      {/* Page strip — top banner ad */}
-      <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
-        <BannerAdCard ad={BANNER_ADS[1]} />
-      </div>
-
-      {/* Pages — served from the protected image endpoint with watermarks */}
+      {/* Pages — served from the protected image endpoint with watermarks.
+          dir flips the horizontal pan origin when zoomed. */}
       <main className={cn("mx-auto px-2 py-4 sm:px-4", WIDTHS[width])}>
-        <div className="space-y-1.5">
-          {pageUrls.map((src, i) => (
-            <img
-              key={i}
-              src={src}
-              alt={`${manga.title} chapter ${chapter.number} page ${i + 1}`}
-              className="w-full rounded-sm bg-card shadow-md"
-              loading={i < 3 ? "eager" : "lazy"}
-              // Prevent the browser from caching personalized watermarked images.
-              referrerPolicy="no-referrer"
-            />
-          ))}
+        <div dir={readingDir}>
+          <div className="space-y-1.5">
+            {pageUrls.map((src, i) => (
+              <Fragment key={i}>
+                <ReaderPageImage
+                  src={src}
+                  alt={`${manga.title} chapter ${chapter.number} page ${i + 1}`}
+                  eager={i < 3}
+                  zoom={zoom}
+                  onZoomToggle={toggleZoom}
+                />
+                {/* Sponsor slot sits after the first page, so the chapter
+                    opens with content instead of an ad above the fold. */}
+                {i === 0 && pageUrls.length > 1 && (
+                  <div className="py-3">
+                    <BannerAdCard ad={BANNER_ADS[1]} />
+                  </div>
+                )}
+              </Fragment>
+            ))}
+          </div>
         </div>
 
         {/* End-of-chapter controls */}
         <div className="mt-8 space-y-6">
           <div className="rounded-xl border border-border/70 bg-card/60 p-5 text-center">
-            <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+            <div className="inline-flex items-center gap-2 rounded-full bg-success/15 px-3 py-1 text-xs font-semibold text-success">
               <CheckCircle2 className="size-3.5" />
               You finished Chapter {chapter.number}
             </div>
@@ -461,13 +628,13 @@ export function ReaderView({ mangaId, chapterId }: ReaderViewProps) {
                     {!c.adGate ? (
                       <Badge
                         variant="outline"
-                        className="border-emerald-500/40 text-emerald-300"
+                        className="border-success/40 text-success"
                       >
                         <Lock className="size-2.5" />
                         Free
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="text-amber-300/80">
+                      <Badge variant="outline" className="text-warning/80">
                         <Shield className="size-2.5" />
                         Ad
                       </Badge>
@@ -501,6 +668,77 @@ export function ReaderView({ mangaId, chapterId }: ReaderViewProps) {
           <X className="size-4" />
           Exit fullscreen
         </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A single reader page. Renders an aspect-ratio placeholder until the image
+ * loads (prevents CLS, keeps the scroll-progress bar and markRead honest)
+ * and an inline retry card if the watermarked request fails.
+ *
+ * Zoom: the image is scaled to `zoom * 100%` of the column width and becomes
+ * horizontally pannable inside its own scroll box. Double-click/double-tap
+ * toggles between fit-width and 200%.
+ */
+function ReaderPageImage({
+  src,
+  alt,
+  eager,
+  zoom,
+  onZoomToggle,
+}: {
+  src: string;
+  alt: string;
+  eager: boolean;
+  zoom: number;
+  onZoomToggle: () => void;
+}) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  return (
+    <div
+      className="relative w-full overflow-x-auto overflow-y-hidden rounded-sm bg-card shadow-md"
+      onDoubleClick={onZoomToggle}
+    >
+      {failed ? (
+        <div className="flex aspect-[2/3] w-full flex-col items-center justify-center gap-3 text-center">
+          <p className="text-sm text-muted-foreground">
+            This page failed to load.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setFailed(false);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Retry page
+          </Button>
+        </div>
+      ) : (
+        <>
+          {!loaded && (
+            <div className="aspect-[2/3] w-full shimmer" aria-hidden="true" />
+          )}
+          <img
+            // Remounting on retry forces a fresh request for the no-store image.
+            key={attempt}
+            src={src}
+            alt={alt}
+            className={cn("block max-w-none", loaded ? "" : "hidden")}
+            style={{ width: `${zoom * 100}%` }}
+            loading={eager ? "eager" : "lazy"}
+            // Prevent the browser from caching personalized watermarked images.
+            referrerPolicy="no-referrer"
+            onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
+          />
+        </>
       )}
     </div>
   );

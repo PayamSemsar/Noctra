@@ -104,7 +104,7 @@ export function ProfileView({ section = "info" }: { section?: Section }) {
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold sm:text-2xl">{authUser.name}</h1>
               {isAdmin && (
-                <Badge className="bg-amber-500/20 text-amber-300">
+                <Badge className="bg-warning/20 text-warning">
                   <Crown className="size-3" />
                   {authUser.role}
                 </Badge>
@@ -122,7 +122,7 @@ export function ProfileView({ section = "info" }: { section?: Section }) {
                 variant="outline"
                 onClick={() => navigate({ name: "admin" })}
               >
-                <Crown className="size-4 text-amber-400" />
+                <Crown className="size-4 text-warning" />
                 Admin panel
               </Button>
             )}
@@ -447,7 +447,7 @@ function HistorySection() {
                         {formatViews(chapter.views)}
                       </span>
                       {!chapter.adGate && (
-                        <Badge variant="outline" className="border-emerald-500/40 text-emerald-300">
+                        <Badge variant="outline" className="border-success/40 text-success">
                           Free
                         </Badge>
                       )}

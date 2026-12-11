@@ -27,6 +27,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/site/confirm-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -131,7 +132,7 @@ export function AdminView({ section = "overview" }: { section?: Section }) {
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               Admin control panel
             </h1>
-            <Badge className="bg-amber-500/20 text-amber-300">
+            <Badge className="bg-warning/20 text-warning">
               <Crown className="size-3" />
               {authUser.role}
             </Badge>
@@ -275,7 +276,7 @@ function OverviewSection() {
                       variant="outline"
                       className={
                         a.active
-                          ? "border-emerald-500/40 text-emerald-300"
+                          ? "border-success/40 text-success"
                           : "text-muted-foreground"
                       }
                     >
@@ -398,9 +399,9 @@ function MangaSection() {
                       <Badge
                         variant="outline"
                         className={cn(
-                          m.status === "ongoing" && "border-emerald-500/40 text-emerald-300",
-                          m.status === "completed" && "border-sky-500/40 text-sky-300",
-                          m.status === "hiatus" && "border-amber-500/40 text-amber-300",
+                          m.status === "ongoing" && "border-success/40 text-success",
+                          m.status === "completed" && "border-info/40 text-info",
+                          m.status === "hiatus" && "border-warning/40 text-warning",
                         )}
                       >
                         {m.status}
@@ -426,18 +427,24 @@ function MangaSection() {
                         >
                           <Eye className="size-4" />
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-muted-foreground hover:text-destructive"
-                          aria-label="Delete series"
-                          onClick={() => {
+                        <ConfirmButton
+                          trigger={
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8 text-muted-foreground hover:text-destructive"
+                              aria-label="Delete series"
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          }
+                          title={`Delete "${m.title}"?`}
+                          description="This permanently removes the series and all of its chapters from the catalog. This action cannot be undone."
+                          onConfirm={() => {
                             deleteManga(m.id);
                             toast.success(`"${m.title}" removed from catalog.`);
                           }}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
+                        />
                       </div>
                     </TableCell>
                   </TableRow>
@@ -599,11 +606,13 @@ function MangaUploadForm({ onDone }: { onDone: () => void }) {
             {GENRES.map((g) => (
               <Badge
                 key={g.id}
+                asChild
                 variant={genres.includes(g.id) ? "default" : "outline"}
-                className="cursor-pointer px-3 py-1"
-                onClick={() => toggleGenre(g.id)}
+                className="px-3 py-1"
               >
-                {g.name}
+                <button type="button" onClick={() => toggleGenre(g.id)} aria-pressed={genres.includes(g.id)}>
+                  {g.name}
+                </button>
               </Badge>
             ))}
           </div>
@@ -764,7 +773,7 @@ function ChaptersSection() {
                 aria-label="Ad-gate this chapter"
               />
               <Label htmlFor="ad-gate" className="cursor-pointer text-sm">
-                <Lock className="mr-1 inline size-3.5 text-amber-300" />
+                <Lock className="mr-1 inline size-3.5 text-warning" />
                 Ad-gate
               </Label>
             </div>
@@ -792,11 +801,11 @@ function ChaptersSection() {
                     <TableCell className="font-medium">{c.title}</TableCell>
                     <TableCell className="hidden sm:table-cell">
                       {c.adGate ? (
-                        <Badge variant="outline" className="text-amber-300">
+                        <Badge variant="outline" className="text-warning">
                           <Lock className="size-2.5" /> Ad
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="border-emerald-500/40 text-emerald-300">
+                        <Badge variant="outline" className="border-success/40 text-success">
                           Free
                         </Badge>
                       )}
@@ -821,18 +830,24 @@ function ChaptersSection() {
                         >
                           <Eye className="size-4" />
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-muted-foreground hover:text-destructive"
-                          aria-label="Delete chapter"
-                          onClick={() => {
+                        <ConfirmButton
+                          trigger={
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8 text-muted-foreground hover:text-destructive"
+                              aria-label="Delete chapter"
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          }
+                          title={`Delete Chapter ${c.number}?`}
+                          description="This permanently removes the chapter and its pages from the series. This action cannot be undone."
+                          onConfirm={() => {
                             deleteChapter(selected.id, c.id);
                             toast.success(`Chapter ${c.number} deleted.`);
                           }}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
+                        />
                       </div>
                     </TableCell>
                   </TableRow>
@@ -936,7 +951,7 @@ function UsersSection() {
                       <Badge
                         variant="outline"
                         className={cn(
-                          u.status === "active" && "border-emerald-500/40 text-emerald-300",
+                          u.status === "active" && "border-success/40 text-success",
                           u.status === "banned" && "border-destructive/50 text-destructive",
                         )}
                       >
@@ -974,19 +989,25 @@ function UsersSection() {
                             </>
                           )}
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-muted-foreground hover:text-destructive"
-                          disabled={isSelf}
-                          aria-label="Delete user"
-                          onClick={() => {
+                        <ConfirmButton
+                          trigger={
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8 text-muted-foreground hover:text-destructive"
+                              disabled={isSelf}
+                              aria-label="Delete user"
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          }
+                          title={`Delete ${u.name}?`}
+                          description="This permanently removes the user account, their bookmarks and reading history. This action cannot be undone."
+                          onConfirm={() => {
                             deleteUser(u.id);
                             toast.success(`${u.name} removed.`);
                           }}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
+                        />
                       </div>
                     </TableCell>
                   </TableRow>
@@ -1024,7 +1045,7 @@ function AdsSection() {
               subtitle: "",
               href: "#",
               cta: "Learn more",
-              accent: "from-rose-600/30 via-rose-500/10 to-transparent",
+              accent: "from-destructive/30 via-destructive/10 to-transparent",
               active: true,
               placement: "inline",
               impressions: 0,
@@ -1048,7 +1069,7 @@ function AdsSection() {
                     variant="outline"
                     className={
                       a.active
-                        ? "border-emerald-500/40 text-emerald-300"
+                        ? "border-success/40 text-success"
                         : "text-muted-foreground"
                     }
                   >
@@ -1074,7 +1095,7 @@ function AdsSection() {
                 >
                   {a.active ? (
                     <>
-                      <ToggleRight className="size-4 text-emerald-400" /> Active
+                      <ToggleRight className="size-4 text-success" /> Active
                     </>
                   ) : (
                     <>
@@ -1085,18 +1106,24 @@ function AdsSection() {
                 <Button variant="ghost" size="icon" className="size-8" aria-label="Edit ad" onClick={() => setEditing(a)}>
                   <Pencil className="size-4" />
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 text-muted-foreground hover:text-destructive"
-                  aria-label="Delete ad"
-                  onClick={() => {
+                <ConfirmButton
+                  trigger={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 text-muted-foreground hover:text-destructive"
+                      aria-label="Delete ad"
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  }
+                  title={`Delete "${a.title}"?`}
+                  description="This permanently removes the ad and its statistics. This action cannot be undone."
+                  onConfirm={() => {
                     deleteAd(a.id);
                     toast.success("Ad removed.");
                   }}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
+                />
               </div>
             </CardContent>
           </Card>
@@ -1130,11 +1157,11 @@ function AdEditor({
   const [draft, setDraft] = useState<BannerAd>(ad);
 
   const accents = [
-    "from-rose-600/30 via-rose-500/10 to-transparent",
-    "from-amber-500/30 via-amber-400/10 to-transparent",
+    "from-destructive/30 via-destructive/10 to-transparent",
+    "from-warning/30 via-warning/10 to-transparent",
     "from-fuchsia-600/30 via-fuchsia-500/10 to-transparent",
-    "from-emerald-500/30 via-emerald-400/10 to-transparent",
-    "from-sky-500/30 via-sky-400/10 to-transparent",
+    "from-success/30 via-success/10 to-transparent",
+    "from-info/30 via-info/10 to-transparent",
   ];
 
   return (
@@ -1265,7 +1292,7 @@ function Stat({
             "inline-flex size-10 shrink-0 items-center justify-center rounded-lg",
             tone === "primary" && "bg-primary/15 text-primary ring-1 ring-primary/20",
             tone === "default" && "bg-muted text-foreground",
-            tone === "amber" && "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/20",
+            tone === "amber" && "bg-warning/15 text-warning ring-1 ring-warning/20",
           )}
         >
           {icon}

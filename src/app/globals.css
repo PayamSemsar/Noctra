@@ -25,6 +25,9 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -73,6 +76,11 @@
   --accent-foreground: oklch(0.96 0.004 280);
 
   --destructive: oklch(0.66 0.21 25);
+
+  /* Semantic status colors (success = emerald, warning = amber, info = sky) */
+  --success: oklch(0.78 0.14 162);
+  --warning: oklch(0.85 0.14 85);
+  --info: oklch(0.78 0.11 232);
 
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 14%);

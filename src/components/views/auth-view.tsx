@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Mail,
   Lock,
@@ -28,9 +28,17 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Logo } from "@/components/site/logo";
 import { useApp } from "@/lib/store"
 import { useNav } from "@/lib/nav";
-import { DEMO_ACCOUNTS } from "@/lib/mock-data";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+
+// Demo credentials come from /api/auth/demo (env-gated server-side) —
+// never hardcoded in the client bundle. Empty in production deployments.
+interface DemoAccount {
+  label: string;
+  email: string;
+  password: string;
+  role: "owner" | "user" | "admin";
+}
 
 interface AuthViewProps {
   initialMode: "login" | "signup";
@@ -43,6 +51,8 @@ export function AuthView({ initialMode }: AuthViewProps) {
   const login = useApp((s) => s.login);
   const signup = useApp((s) => s.signup);
 
+  const [demoAccounts, setDemoAccounts] = useState<DemoAccount[]>([]);
+
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -50,6 +60,17 @@ export function AuthView({ initialMode }: AuthViewProps) {
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/demo")
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data)) setDemoAccounts(data);
+      })
+      .catch(() => {
+        // Demo panel stays hidden when the endpoint is unavailable.
+      });
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +94,7 @@ export function AuthView({ initialMode }: AuthViewProps) {
     }
   };
 
-  const fillDemo = (acc: (typeof DEMO_ACCOUNTS)[number]) => {
+  const fillDemo = (acc: DemoAccount) => {
     setMode("login");
     setEmail(acc.email);
     setPassword(acc.password);
@@ -174,10 +195,16 @@ export function AuthView({ initialMode }: AuthViewProps) {
                       <Input
                         id="name"
                         value={name}
-                        onChange={(e) => setName(e.target.value)}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          if (error) setError(null);
+                        }}
                         placeholder="Your name"
                         className="pl-9"
                         autoComplete="name"
+                        required
+                        minLength={2}
+                        aria-required="true"
                       />
                     </div>
                   </div>
@@ -187,35 +214,25 @@ export function AuthView({ initialMode }: AuthViewProps) {
                   <Label htmlFor="email">Email</Label>
                   <div className="relative">
                     <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="pl-9"
-                      autoComplete="email"
-                      required
-                    />
+                      <Input
+                        id="email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (error) setError(null);
+                        }}
+                        placeholder="you@example.com"
+                        className="pl-9"
+                        autoComplete="email"
+                        required
+                      />
                   </div>
                 </div>
 
                 <div className="grid gap-1.5">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="password">Password</Label>
-                    {mode === "login" && (
-                      <button
-                        type="button"
-                        className="text-xs text-muted-foreground transition-colors hover:text-primary"
-                        onClick={() =>
-                          toast.message(
-                            "Password reset will be handled by your backend.",
-                          )
-                        }
-                      >
-                        Forgot?
-                      </button>
-                    )}
                   </div>
                   <div className="relative">
                     <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -223,7 +240,10 @@ export function AuthView({ initialMode }: AuthViewProps) {
                       id="password"
                       type={showPw ? "text" : "password"}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (error) setError(null);
+                      }}
                       placeholder={
                         mode === "signup" ? "At least 6 characters" : "••••••••"
                       }
@@ -231,7 +251,14 @@ export function AuthView({ initialMode }: AuthViewProps) {
                       autoComplete={
                         mode === "signup" ? "new-password" : "current-password"
                       }
+                      // Only signup enforces the minimum — legacy accounts may
+                      // have shorter passwords and must still be able to log in.
+                      minLength={mode === "signup" ? 6 : undefined}
                       required
+                      aria-required="true"
+                      aria-describedby={
+                        mode === "signup" ? "password-hint" : undefined
+                      }
                     />
                     <button
                       type="button"
@@ -246,10 +273,18 @@ export function AuthView({ initialMode }: AuthViewProps) {
                       )}
                     </button>
                   </div>
+                  {mode === "signup" && (
+                    <p id="password-hint" className="text-xs text-muted-foreground">
+                      Use at least 6 characters. A longer passphrase is safer.
+                    </p>
+                  )}
                 </div>
 
                 {error && (
-                  <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  <div
+                    role="alert"
+                    className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                  >
                     {error}
                   </div>
                 )}
@@ -278,14 +313,16 @@ export function AuthView({ initialMode }: AuthViewProps) {
                 </Button>
               </form>
 
-              {/* Demo accounts */}
+              {/* Demo accounts — rendered only when the server says demo
+                  mode is active; hidden entirely in production deployments. */}
+              {demoAccounts.length > 0 && (
               <div className="mt-6 rounded-lg border border-dashed border-border bg-muted/30 p-3">
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   <Sparkles className="size-3.5 text-primary" />
                   Demo accounts (click to fill)
                 </div>
                 <div className="grid gap-2">
-                  {DEMO_ACCOUNTS.map((acc) => (
+                  {demoAccounts.map((acc) => (
                     <button
                       key={acc.email}
                       type="button"
@@ -298,7 +335,7 @@ export function AuthView({ initialMode }: AuthViewProps) {
                         className={cn(
                           "inline-flex size-8 shrink-0 items-center justify-center rounded-md",
                           acc.role === "owner"
-                            ? "bg-amber-500/15 text-amber-300"
+                            ? "bg-warning/15 text-warning"
                             : "bg-primary/15 text-primary",
                         )}
                       >
@@ -320,6 +357,7 @@ export function AuthView({ initialMode }: AuthViewProps) {
                   ))}
                 </div>
               </div>
+              )}
             </CardContent>
           </Card>
         </div>

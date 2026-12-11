@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Search,
@@ -79,6 +79,13 @@ export function Navbar() {
   const [q, setQ] = useState("");
   const [suggestOpen, setSuggestOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Client-only platform detection: useSyncExternalStore keeps SSR output
+  // ("Ctrl K") stable and swaps in "⌘K" after hydration on Apple platforms.
+  const isMac = useSyncExternalStore(
+    () => () => {},
+    () => /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent),
+    () => false,
+  );
 
   const suggestions = q
     ? MANGA.filter(
@@ -171,16 +178,16 @@ export function Navbar() {
               </div>
               <div className="flex flex-wrap gap-1.5 px-2">
                 {GENRES.slice(0, 8).map((g) => (
-                  <Badge
-                    key={g.id}
-                    variant="outline"
-                    className="cursor-pointer"
-                    onClick={() => {
-                      navigate({ name: "browse", genre: g.id });
-                      setMobileMenuOpen(false);
-                    }}
-                  >
-                    {g.name}
+                  <Badge key={g.id} asChild variant="outline">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigate({ name: "browse", genre: g.id });
+                        setMobileMenuOpen(false);
+                      }}
+                    >
+                      {g.name}
+                    </button>
                   </Badge>
                 ))}
               </div>
@@ -327,7 +334,7 @@ export function Navbar() {
               aria-label="Search manga"
             />
             <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 select-none rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground lg:inline">
-              ⌘K
+              {isMac ? "⌘K" : "Ctrl K"}
             </kbd>
           </div>
           {suggestOpen && suggestions.length > 0 && (
@@ -446,7 +453,7 @@ export function Navbar() {
                       <LayoutDashboard className="size-4" />
                       Admin panel
                       {authUser.role === "owner" && (
-                        <Crown className="ml-auto size-3.5 text-amber-400" />
+                        <Crown className="ml-auto size-3.5 text-warning" />
                       )}
                     </DropdownMenuItem>
                   </>

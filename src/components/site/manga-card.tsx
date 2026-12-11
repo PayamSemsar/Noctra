@@ -21,9 +21,9 @@ interface MangaCardProps {
 }
 
 const statusDot: Record<Manga["status"], string> = {
-  ongoing: "bg-emerald-400",
-  completed: "bg-sky-400",
-  hiatus: "bg-amber-400",
+  ongoing: "bg-success",
+  completed: "bg-info",
+  hiatus: "bg-warning",
 };
 
 export function MangaCard({
@@ -77,7 +77,7 @@ export function MangaCard({
             <span>{KIND_LABEL[manga.kind]}</span>
             <span className="size-1 rounded-full bg-muted-foreground/60" />
             <span className="inline-flex items-center gap-0.5">
-              <Star className="size-3 text-amber-400" />
+              <Star className="size-3 text-warning" />
               {manga.rating.toFixed(1)}
             </span>
             <span className="size-1 rounded-full bg-muted-foreground/60" />
@@ -89,7 +89,7 @@ export function MangaCard({
           {latest && (
             <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
               {!latest.adGate && (
-                <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/15 px-1 text-[10px] font-medium text-emerald-300">
+                <span className="inline-flex items-center gap-0.5 rounded bg-success/15 px-1 text-[10px] font-medium text-success">
                   <Lock className="size-2.5" /> Free
                 </span>
               )}
@@ -124,14 +124,21 @@ export function MangaCard({
           className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
         />
         <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/30" />
-        {/* top badges */}
-        <span className="absolute left-2 top-2 flex items-center gap-1.5">
+        {/* top badges — max-w reserves the right corner for the status dot;
+            flex-wrap keeps chips from colliding on narrow 2-col grids */}
+        <span className="absolute left-2 top-2 flex max-w-[calc(100%-6rem)] flex-wrap items-center gap-1.5">
           <span className="rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm">
             {KIND_LABEL[manga.kind]}
           </span>
           {manga.trending && (
             <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">
               Hot
+            </span>
+          )}
+          {freeCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded bg-success/25 px-1.5 py-0.5 text-[10px] font-semibold text-success backdrop-blur-sm">
+              <Lock className="size-2.5" />
+              {freeCount} free
             </span>
           )}
         </span>
@@ -141,22 +148,14 @@ export function MangaCard({
           {STATUS_LABEL[manga.status]}
         </span>
 
-        {/* free chapters pill */}
-        {freeCount > 0 && (
-          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200 backdrop-blur-sm">
-            <Lock className="size-2.5" />
-            {freeCount} free
-          </span>
-        )}
-
-        {/* bottom info */}
+        {/* bottom info — reserved for title + stats only */}
         <span className="absolute inset-x-0 bottom-0 p-3">
           <h3 className="line-clamp-2 text-sm font-bold leading-tight text-white drop-shadow">
             {manga.title}
           </h3>
           <div className="mt-1 flex items-center gap-2 text-[11px] text-white/80">
             <span className="inline-flex items-center gap-0.5">
-              <Star className="size-3 text-amber-400" />
+              <Star className="size-3 text-warning" />
               {manga.rating.toFixed(1)}
             </span>
             <span className="inline-flex items-center gap-0.5">

@@ -27,13 +27,20 @@ export const GET = withHandler(async (req: NextRequest, ctx) => {
     throw new ApiError(400, "Invalid page number.");
   }
 
-  // 1. Require authentication.
+  // 1. Free chapters are readable without a session (guest preview) —
+  //    they still get watermarked, with a generic guest identity.
+  //    Ad-gated chapters require a real user with an unlock record.
   const user = await getCurrentUser();
-  if (!user) throw new ApiError(401, "Sign in to read this chapter.");
+  if (!user) {
+    const gate = await checkChapterAccess(id, chapterId, "guest");
+    if (!gate.ok) {
+      throw new ApiError(401, "Sign in to read this chapter.");
+    }
+  }
 
   // 2-4. Verify chapter exists, belongs to manga, and user has access
   //      (either free chapter or valid unlock record).
-  const access = await checkChapterAccess(id, chapterId, user.id);
+  const access = await checkChapterAccess(id, chapterId, user?.id ?? "guest");
   if (!access.ok) {
     throw new ApiError(access.status, access.message);
   }
@@ -70,8 +77,10 @@ export const GET = withHandler(async (req: NextRequest, ctx) => {
     imageBuffer = await generatePlaceholder(chapter, pageNum);
   }
 
-  // 6. Apply personalized watermark.
-  const wmInfo = makeWatermarkInfo(user);
+  // 6. Apply personalized watermark (generic identity for guests).
+  const wmInfo = user
+    ? makeWatermarkInfo(user)
+    : makeWatermarkInfo({ id: "guest-preview", name: "Guest" });
   const watermarked = await applyWatermark(imageBuffer, wmInfo, pageNum);
 
   // 7. Return with strict no-cache headers — personalized images must

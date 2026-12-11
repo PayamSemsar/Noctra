@@ -24,6 +24,17 @@ export const POST = withHandler(async (req: NextRequest) => {
   const parsed = Body.safeParse(raw);
   if (!parsed.success) throw new ApiError(400, "Invalid email or password.");
 
+  // Per-account throttle: the per-IP limit above only stops a single
+  // source — this one blocks distributed brute-force aimed at one account.
+  const acct = checkRateLimit(
+    `login-acct:${parsed.data.email.toLowerCase()}`,
+    8,
+    15 * 60_000,
+  );
+  if (!acct.ok) {
+    throw new ApiError(429, "Too many attempts for this account. Try again later.");
+  }
+
   const user = await authenticate(parsed.data.email, parsed.data.password);
   if (!user) throw new ApiError(401, "Invalid email or password.");
 

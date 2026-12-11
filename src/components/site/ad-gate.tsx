@@ -68,8 +68,8 @@ export function AdGate({
     <div className="flex min-h-[70vh] items-center justify-center px-4 py-10">
       <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-border/70 bg-amber-500/5 px-5 py-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-amber-300">
+        <div className="flex items-center justify-between border-b border-border/70 bg-warning/5 px-5 py-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-warning">
             <Shield className="size-4" />
             Ad-supported chapter
           </div>
@@ -146,7 +146,7 @@ export function AdGate({
               </Button>
             </div>
           ) : unlocked ? (
-            <div className="flex items-center justify-center gap-2 rounded-lg bg-emerald-500/10 py-3 text-emerald-300">
+            <div className="flex items-center justify-center gap-2 rounded-lg bg-success/10 py-3 text-success">
               <CheckCircle2 className="size-5" />
               <span className="font-semibold">Unlocked</span>
             </div>

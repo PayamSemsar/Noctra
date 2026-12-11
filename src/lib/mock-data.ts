@@ -76,21 +76,9 @@ export const BANNER_ADS: BannerAd[] = [
   },
 ];
 
-// Demo credentials surfaced on the auth screen so you can test the flows.
-export const DEMO_ACCOUNTS = [
-  {
-    label: "Admin / Owner",
-    email: "owner@noctra.app",
-    password: "owner123",
-    role: "owner" as const,
-  },
-  {
-    label: "Reader",
-    email: "kael@noctra.app",
-    password: "reader123",
-    role: "user" as const,
-  },
-];
+// NOTE: demo credentials are no longer hardcoded in the client bundle.
+// The auth screen fetches them from /api/auth/demo, which only serves
+// them while DEMO_MODE is active (dev / explicit opt-in).
 
 export const CURRENT_USER: User = {
   id: "u1",

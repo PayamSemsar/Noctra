@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
+import { siteUrl } from "@/lib/site-url";
 
-const BASE_URL = process.env.NEXT_PUBLIC_URL || "https://noctra.app";
+const BASE_URL = siteUrl;
 
 export default function robots(): MetadataRoute.Robots {
   return {

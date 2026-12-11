@@ -203,7 +203,7 @@ export function DetailView({ mangaId }: DetailViewProps) {
 
             {/* Stats row */}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Stat icon={<Star className="size-4 text-amber-400" />} label="Rating" value={manga.rating.toFixed(1)} />
+              <Stat icon={<Star className="size-4 text-warning" />} label="Rating" value={manga.rating.toFixed(1)} />
               <Stat icon={<Eye className="size-4" />} label="Views" value={formatViews(manga.views)} />
               <Stat icon={<Users className="size-4" />} label="Follows" value={formatViews(manga.follows)} />
               <Stat icon={<BookOpen className="size-4" />} label="Chapters" value={`${manga.chapters.length}`} />
@@ -214,11 +214,13 @@ export function DetailView({ mangaId }: DetailViewProps) {
               {manga.genres.map((gId) => (
                 <Badge
                   key={gId}
+                  asChild
                   variant="outline"
-                  className="cursor-pointer px-3 py-1 transition-colors hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
-                  onClick={() => navigate({ name: "browse", genre: gId })}
+                  className="px-3 py-1 transition-colors hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
                 >
-                  {genreName(gId)}
+                  <button type="button" onClick={() => navigate({ name: "browse", genre: gId })}>
+                    {genreName(gId)}
+                  </button>
                 </Badge>
               ))}
             </div>
@@ -275,12 +277,12 @@ export function DetailView({ mangaId }: DetailViewProps) {
           <TabsContent value="chapters" className="mt-4 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-1 text-emerald-300">
+                <span className="inline-flex items-center gap-1 rounded bg-success/15 px-2 py-1 text-success">
                   <Lock className="size-3" />
                   {freeChapters.length} free chapter
                   {freeChapters.length === 1 ? "" : "s"}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-2 py-1 text-amber-300">
+                <span className="inline-flex items-center gap-1 rounded bg-warning/15 px-2 py-1 text-warning">
                   <Shield className="size-3" />
                   Ad-supported chapters
                 </span>
@@ -319,13 +321,13 @@ export function DetailView({ mangaId }: DetailViewProps) {
                               {c.title}
                             </span>
                             {!c.adGate && (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                              <span className="inline-flex items-center gap-0.5 rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-semibold text-success">
                                 <Lock className="size-2.5" />
                                 Free
                               </span>
                             )}
                             {isRead && (
-                              <CheckCircle2 className="size-3.5 text-emerald-400" />
+                              <CheckCircle2 className="size-3.5 text-success" />
                             )}
                           </div>
                           <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
@@ -341,7 +343,7 @@ export function DetailView({ mangaId }: DetailViewProps) {
                             {c.adGate && (
                               <>
                                 <span className="size-1 rounded-full bg-muted-foreground/60" />
-                                <span className="inline-flex items-center gap-0.5 text-amber-300/80">
+                                <span className="inline-flex items-center gap-0.5 text-warning/80">
                                   <Shield className="size-3" />
                                   Watch ad to read
                                 </span>
@@ -383,13 +385,10 @@ export function DetailView({ mangaId }: DetailViewProps) {
                 <h3 className="text-sm font-semibold">Genres</h3>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {manga.genres.map((gId) => (
-                    <Badge
-                      key={gId}
-                      variant="outline"
-                      className="cursor-pointer"
-                      onClick={() => navigate({ name: "browse", genre: gId })}
-                    >
-                      {GENRES.find((g) => g.id === gId)?.name}
+                    <Badge key={gId} asChild variant="outline">
+                      <button type="button" onClick={() => navigate({ name: "browse", genre: gId })}>
+                        {GENRES.find((g) => g.id === gId)?.name}
+                      </button>
                     </Badge>
                   ))}
                 </div>
@@ -397,12 +396,12 @@ export function DetailView({ mangaId }: DetailViewProps) {
                 <h3 className="text-sm font-semibold">Reading rules</h3>
                 <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
                   <li className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-400" />
+                    <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" />
                     The first {freeChapters.length} chapter
                     {freeChapters.length === 1 ? "" : "s"} are free to read.
                   </li>
                   <li className="flex items-start gap-2">
-                    <Shield className="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+                    <Shield className="mt-0.5 size-3.5 shrink-0 text-warning" />
                     Later chapters are unlocked after a short sponsor message.
                   </li>
                   <li className="flex items-start gap-2">

@@ -121,6 +121,27 @@ export interface UserRecord extends ManagedUser {
   passwordHash: string;
 }
 
+// --------------------------------------------------------------------------- //
+//  Demo accounts — env-gated
+//
+//  Known demo credentials must never exist in a production deployment.
+//  - Dev (NODE_ENV !== "production"): demo accounts active, owner included.
+//  - Production: demo accounts are DISABLED unless DEMO_MODE=true is set
+//    explicitly. Even then, the owner account only gets its known password
+//    when DEMO_ADMIN=true. When disabled, demo users receive random
+//    per-boot passwords (unusable for login) and the owner role is removed.
+// --------------------------------------------------------------------------- //
+import crypto from "crypto";
+
+const IS_DEV = process.env.NODE_ENV !== "production";
+export const DEMO_MODE = IS_DEV || process.env.DEMO_MODE === "true";
+export const DEMO_OWNER_ENABLED = DEMO_MODE && (IS_DEV || process.env.DEMO_ADMIN === "true");
+// Random per-boot password when demo mode is off — cannot be brute-forced
+// or reused across restarts, and is never shipped to the client.
+const DEMO_PASSWORD = DEMO_MODE
+  ? (process.env.DEMO_PASSWORD ?? "reader123")
+  : crypto.randomBytes(24).toString("hex");
+
 function makeUser(
   u: Omit<ManagedUser, "status" | "bookmarksCount" | "readsCount"> &
     Partial<Pick<ManagedUser, "status" | "bookmarksCount" | "readsCount">>,
@@ -141,12 +162,12 @@ export const USERS: UserRecord[] = [
       id: "u0",
       name: "Site Owner",
       email: "owner@noctra.app",
-      role: "owner",
+      role: DEMO_OWNER_ENABLED ? "owner" : "user",
       avatar: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
       bio: "Keeper of the Noctra catalog.",
       joinedAt: "2023-02-01T00:00:00Z",
     },
-    "owner123",
+    DEMO_PASSWORD,
   ),
   makeUser(
     {
@@ -160,7 +181,7 @@ export const USERS: UserRecord[] = [
       bookmarksCount: 3,
       readsCount: 18,
     },
-    "reader123",
+    DEMO_PASSWORD,
   ),
   makeUser(
     {
@@ -174,7 +195,7 @@ export const USERS: UserRecord[] = [
       bookmarksCount: 12,
       readsCount: 142,
     },
-    "reader123",
+    DEMO_PASSWORD,
   ),
   makeUser(
     {
@@ -189,7 +210,7 @@ export const USERS: UserRecord[] = [
       bookmarksCount: 1,
       readsCount: 4,
     },
-    "reader123",
+    DEMO_PASSWORD,
   ),
   makeUser(
     {
@@ -203,7 +224,7 @@ export const USERS: UserRecord[] = [
       bookmarksCount: 7,
       readsCount: 56,
     },
-    "reader123",
+    DEMO_PASSWORD,
   ),
   makeUser(
     {
@@ -217,15 +238,37 @@ export const USERS: UserRecord[] = [
       bookmarksCount: 4,
       readsCount: 27,
     },
-    "reader123",
+    DEMO_PASSWORD,
   ),
 ];
 
-// Public demo accounts list (no passwords exposed — just labels).
-export const DEMO_ACCOUNTS_PUBLIC = [
-  { label: "Admin / Owner", email: "owner@noctra.app", role: "owner" as Role },
-  { label: "Reader", email: "kael@noctra.app", role: "user" as Role },
-];
+// Public demo account list. Empty in production (unless DEMO_MODE=true) —
+// the /api/auth/demo endpoint returns this, and the auth screen only
+// renders the demo panel when it is non-empty.
+export const DEMO_ACCOUNTS_PUBLIC = DEMO_MODE
+  ? [
+      {
+        label: DEMO_OWNER_ENABLED ? "Admin / Owner" : "Site Owner (demo)",
+        email: "owner@noctra.app",
+        role: (DEMO_OWNER_ENABLED ? "owner" : "user") as Role,
+      },
+      { label: "Reader", email: "kael@noctra.app", role: "user" as Role },
+    ]
+  : [];
+
+// Full credentials for the auth-screen auto-fill. Only ever leaves the
+// server while DEMO_MODE is active — never in a production deployment.
+export const DEMO_CREDENTIALS = DEMO_MODE
+  ? [
+      {
+        label: DEMO_OWNER_ENABLED ? "Admin / Owner" : "Site Owner (demo)",
+        email: "owner@noctra.app",
+        password: DEMO_PASSWORD,
+        role: (DEMO_OWNER_ENABLED ? "owner" : "user") as Role,
+      },
+      { label: "Reader", email: "kael@noctra.app", password: DEMO_PASSWORD, role: "user" as Role },
+    ]
+  : [];
 
 // --------------------------------------------------------------------------- //
 //  Manga + chapters

@@ -166,11 +166,13 @@ export function HomeView() {
               {GENRES.map((g) => (
                 <Badge
                   key={g.id}
+                  asChild
                   variant="outline"
-                  className="cursor-pointer px-3 py-1.5 text-sm transition-colors hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
-                  onClick={() => navigate({ name: "browse", genre: g.id })}
+                  className="px-3 py-1.5 text-sm transition-colors hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
                 >
-                  {g.name}
+                  <button type="button" onClick={() => navigate({ name: "browse", genre: g.id })}>
+                    {g.name}
+                  </button>
                 </Badge>
               ))}
             </div>

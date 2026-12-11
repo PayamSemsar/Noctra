@@ -239,20 +239,24 @@ export function BrowseView() {
           </span>
           <div className="flex flex-wrap gap-1.5">
             <Badge
+              asChild
               variant={!genre ? "default" : "outline"}
-              className="cursor-pointer px-3 py-1"
-              onClick={() => setGenre(undefined)}
+              className="px-3 py-1"
             >
-              All
+              <button type="button" onClick={() => setGenre(undefined)} aria-pressed={!genre}>
+                All
+              </button>
             </Badge>
             {GENRES.map((g) => (
               <Badge
                 key={g.id}
+                asChild
                 variant={genre === g.id ? "default" : "outline"}
-                className="cursor-pointer px-3 py-1 transition-colors hover:border-primary/50"
-                onClick={() => setGenre(g.id)}
+                className="px-3 py-1 transition-colors hover:border-primary/50"
               >
-                {g.name}
+                <button type="button" onClick={() => setGenre(g.id)} aria-pressed={genre === g.id}>
+                  {g.name}
+                </button>
               </Badge>
             ))}
           </div>

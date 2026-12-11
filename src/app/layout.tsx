@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
+import { siteUrl } from "@/lib/site-url";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -19,7 +19,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://noctra.app"),
+  metadataBase: new URL(siteUrl),
+  // Brand mark mirrored from components/site/logo.tsx.
+  icons: { icon: "/logo.svg" },
   title: {
     default: "Noctra — Read Manga, Manhwa & Comics Online",
     template: "%s · Noctra",
@@ -51,14 +53,13 @@ export const metadata: Metadata = {
       "max-video-preview": -1,
     },
   },
-  alternates: {
-    canonical: "/",
-  },
+  // NOTE: no root-level canonical here — canonical: "/" pointed every URL at
+  // the homepage. Pages that need one set their own alternates.canonical.
   openGraph: {
     title: "Noctra — Read Manga, Manhwa & Comics Online",
     description:
       "Discover and read thousands of manga, manhwa and comics. Updated daily with the latest chapters.",
-    url: "https://noctra.app",
+    url: siteUrl,
     siteName: "Noctra",
     type: "website",
     locale: "en_US",
@@ -73,7 +74,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0d0b14",
+  // sRGB equivalent of --background: oklch(0.16 0.012 280) — avoids a tint flash on mobile.
+  themeColor: "#0C0D12",
   width: "device-width",
   initialScale: 1,
 };
@@ -89,7 +91,6 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground min-h-screen flex flex-col`}
       >
         {children}
-        <Toaster />
         <Sonner />
       </body>
     </html>

@@ -71,12 +71,12 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                   {KIND_LABEL[m.kind]}
                 </Badge>
                 {m.trending && (
-                  <Badge variant="secondary" className="bg-amber-500/20 text-amber-300">
+                  <Badge variant="secondary" className="bg-warning/20 text-warning">
                     Trending now
                   </Badge>
                 )}
                 <span className="inline-flex items-center gap-1 text-sm text-white/80">
-                  <Star className="size-3.5 text-amber-400" />
+                  <Star className="size-3.5 text-warning" />
                   {m.rating.toFixed(1)}
                 </span>
                 <span className="inline-flex items-center gap-1 text-sm text-white/80">
